@@ -23,20 +23,20 @@ init(autoreset=True)
 hidden_file_name = ".gwel"
 Image.MAX_IMAGE_PIXELS = None
 
-def scale_contours(contours, scale_x, scale_y):
-    scaled_contours = []
-    for contour in contours:
-        if np.issubdtype(contour.dtype, np.integer):
-            contour = contour.astype(np.float32)
-            contour = contour + 0.5
-        if len(contour.shape) > 2:
-            contour = contour[0, :] if contour.shape[0] == 1 else np.squeeze(contour)      
-        contour[:, 0] *= scale_x 
-        contour[:, 1] *= scale_y
-        if scale_x * scale_y > 1:
-            contour = np.round(contour).astype(np.int32)
-        scaled_contours.append(contour)
-    return scaled_contours
+#def scale_contours(contours, scale_x, scale_y):
+ #   scaled_contours = []
+  #  for contour in contours:
+   #     if np.issubdtype(contour.dtype, np.integer):
+   #         contour = contour.astype(np.float32)
+    #        contour = contour + 0.5
+    #    if len(contour.shape) > 2:
+     #       contour = contour[0, :] if contour.shape[0] == 1 else np.squeeze(contour)      
+     #   contour[:, 0] *= scale_x 
+      #  contour[:, 1] *= scale_y
+       # if scale_x * scale_y > 1:
+       #     contour = np.round(contour).astype(np.int32)
+       # scaled_contours.append(contour)
+   # return scaled_contours
 
 class ImageDataset:
     def __init__(self, directory: str, check : bool = False):
