@@ -53,7 +53,8 @@ class ImageDataset:
         self.patch_size = None
         self.object_detections = {}
         self.masks = {}
-        self.flagged = []
+        self.flagged_cache = os.path.join(hidden_file_name,'flagged_list.txt')
+        self._get_flagged_list(self.flagged_cache)
         self.annotations = False
         self.factors = {}
         self.warp = {}
@@ -127,7 +128,17 @@ class ImageDataset:
             except:
                 dates.append(None)
         return dates
+    
+    def _get_flagged_list(self,cache):
+        if not os.path.exists(cache):
+            open(cache, "w").close()
+        with open(cache, "r") as f:
+            self.flagged = [line.strip() for line in f if line.strip()]
 
+
+    def _write_flagged_list(self, cache):
+        with open(cache, "w") as f:
+            f.write("\n".join(self.flagged))
 
 
     def _print_status(self, condition, message):

@@ -62,7 +62,9 @@ class Viewer:
                 if self.image_name in self.dataset.flagged:
                     self.dataset.flagged.remove(self.image_name)
                 else:
-                    self.dataset.flagged.append(self.image_name)
+                    self.dataset.flagged.append(self.image_name)      
+                self.dataset._write_flagged_list(self.dataset.flagged_cache)
+
             elif key == ord('c'):
                 self.col = not self.col    # toggle between colour schemes
             elif key == ord('1'):
