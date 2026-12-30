@@ -9,6 +9,7 @@ import json
 import numpy as np
 import pandas as pd
 from gwel.network import Detector, Segmenter, Classifier 
+from gwel.util import scale_contours, rotate_bbox
 import sys
 import os
 from colorama import Fore, Style, init
@@ -22,21 +23,6 @@ init(autoreset=True)
 
 hidden_file_name = ".gwel"
 Image.MAX_IMAGE_PIXELS = None
-
-#def scale_contours(contours, scale_x, scale_y):
- #   scaled_contours = []
-  #  for contour in contours:
-   #     if np.issubdtype(contour.dtype, np.integer):
-   #         contour = contour.astype(np.float32)
-    #        contour = contour + 0.5
-    #    if len(contour.shape) > 2:
-     #       contour = contour[0, :] if contour.shape[0] == 1 else np.squeeze(contour)      
-     #   contour[:, 0] *= scale_x 
-      #  contour[:, 1] *= scale_y
-       # if scale_x * scale_y > 1:
-       #     contour = np.round(contour).astype(np.int32)
-       # scaled_contours.append(contour)
-   # return scaled_contours
 
 class ImageDataset:
     def __init__(self, directory: str, check : bool = False):
@@ -339,6 +325,7 @@ class ImageDataset:
             shutil.copy(os.path.join(self.directory,patch_dir,image),os.path.join(dir,image))
 
 
+
     def detect(self, detector : Detector = None, 
                use_saved : bool = True, 
                annotations_path : str = None,
@@ -430,28 +417,25 @@ class ImageDataset:
                 class_names[cid + offset] = name
             self.object_detections["class_names"] = class_names
             for image_name in self.images:
-                self.object_detections[image_name]=self.object_detections.get(image_name,{"image_size": None, "polygons": [],"class_id":[], "conf":[], "bbox":[]})
+                self.object_detections[image_name]=self.object_detections.get(image_name,{"image_size": None, "polygons": [],"class_id":[], "conf":[], "bbox":[], "rotation": []})
         else:
             self.object_detections["class_names"] = category_info
             for image_name in self.images:
-                self.object_detections[image_name]= {"image_size": None, "polygons": [],"class_id":[],"conf":[], "bbox":[]}
+                self.object_detections[image_name]= {"image_size": None, "polygons": [],"class_id":[],"conf":[], "bbox":[], "rotation": [] }
 
         for annotation in tqdm(coco_data["annotations"], desc="Loading annotations", unit="annotation"):
             image_id = annotation["image_id"]
             image_name, width, height = image_info[image_id]
             image_name = os.path.basename(image_name)
             segmentation = annotation.get("segmentation")
-            bbox = annotation["bbox"]
-
+            bbox = annotation["bbox"] 
+            attributes = annotation.get("attributes", {"rotation",0})
+            angle = attributes.get("rotation", 0)
+            
             if not segmentation:
                 x, y, w, h = bbox
+                segmentation = [rotate_bbox(x, y, w, h, angle)]
 
-                segmentation = [[
-                    x, y,
-                    x, y + h,
-                    x + w, y + h,
-                    x + w, y
-                ]]
 
             if add:
                 cls_id = annotation["category_id"] + offset
@@ -459,7 +443,7 @@ class ImageDataset:
                 cls_id = annotation["category_id"]
             conf = annotation.get("confidence",None)
             contours = []
-            if isinstance(segmentation,list) and len(segmentation) >0: #polygons
+            if isinstance(segmentation,list) and len(segmentation) > 0 : #polygons
                 for segment in segmentation:
                     segment = np.array(segment,dtype=np.int32).reshape(-1, 2)
                     contours.append(segment)
@@ -485,6 +469,7 @@ class ImageDataset:
             if image_name in self.images:
                 self.object_detections[image_name]["polygons"].append(contours) 
                 self.object_detections[image_name]["bbox"].append(bbox) 
+                self.object_detections[image_name]["rotation"].append(angle) 
                 self.object_detections[image_name]["class_id"].append(cls_id)
                 self.object_detections[image_name]["conf"].append(conf)
                 self.object_detections[image_name]["image_size"] = (height, width)
@@ -527,7 +512,7 @@ class ImageDataset:
                 "width": height
             })
 
-            for instance, cls_id, conf in zip(detections["polygons"],detections["class_id"], detections["conf"]): 
+            for instance, cls_id, conf in zip(detections["polygons"], detections["bbox"], detections["rotation"], detections["class_id"], detections["conf"]): 
                 segmentation = []
                 all_x, all_y = [], []
 
@@ -558,7 +543,6 @@ class ImageDataset:
                         "id": annotation_id,
                         "image_id": image_id,
                         "category_id": cls_id,
-                        #"segmentation": [segmentation],
                         "bbox": [x_min, y_min, width, height],
                         "area": width*height,
                         "iscrowd": 0,
